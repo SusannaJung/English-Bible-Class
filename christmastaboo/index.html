@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Christmas Taboo</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: radial-gradient(ellipse at top,#32634d,#102d25);
+            color: #fff5df;
+            font: 18px system-ui,sans-serif;
+            min-height: 100vh
+        }
+
+        main {
+            max-width: 1000px;
+            margin: auto;
+            padding: 24px;
+            text-align: center
+        }
+
+        h1 {
+            font-size: clamp(32px,5vw,58px);
+            margin: 8px
+        }
+
+        small {
+            color: #e7c88b;
+            letter-spacing: 2px
+        }
+
+        button,input,select {
+            font: inherit;
+            border-radius: 10px;
+            padding: 12px;
+            border: 1px solid #c9ab70
+        }
+
+        button {
+            cursor: pointer;
+            background: #f2d79d;
+            color: #183d30;
+            font-weight: 700;
+            margin: 4px
+        }
+
+        button:disabled {
+            opacity: .4;
+            cursor: default
+        }
+
+        button.alt {
+            background: #254e40;
+            color: #fff5df
+        }
+
+        button.red {
+            background: #a83c48;
+            color: white
+        }
+
+        .players {
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 12px;
+            margin: 22px 0
+        }
+
+        .player {
+            border: 1px solid #b99d68;
+            border-radius: 16px;
+            padding: 12px;
+            background: #214638
+        }
+
+        .active {
+            border: 3px solid #f2d79d
+        }
+
+        .player input {
+            width: 100%;
+            text-align: center;
+            background: #16362c;
+            color: white
+        }
+
+        .score {
+            font-size: 38px;
+            font-weight: bold
+        }
+
+        .panel {
+            background: #fff8e9;
+            color: #183d30;
+            border-radius: 22px;
+            padding: 25px;
+            min-height: 300px;
+            box-shadow: 0 12px 40px #0004
+        }
+
+        .word {
+            font-size: clamp(32px,6vw,64px);
+            font-weight: 800;
+            margin: 15px
+        }
+
+        .forbidden {
+            color: #a33140;
+            font-size: clamp(22px,3vw,32px);
+            font-weight: bold;
+            line-height: 1.6
+        }
+
+        .timer {
+            font-size: 46px;
+            font-weight: bold;
+            font-variant-numeric: tabular-nums
+        }
+
+        .controls {
+            margin: 15px 0
+        }
+
+        #hint {
+            background: #f3e4c6;
+            padding: 12px;
+            border-radius: 10px;
+            margin: 10px
+        }
+
+        footer {
+            margin-top: 15px
+        }
+
+        @media(max-width: 550px) {
+            main {
+                padding:10px
+            }
+
+            .players {
+                gap: 4px
+            }
+
+            .player {
+                padding: 5px
+            }
+
+            .player input {
+                padding: 5px;
+                font-size: 14px
+            }
+
+            button {
+                font-size: 15px
+            }
+        }
+    </style>
+    <main>
+        <small>CHRISTMAS ENGLISH CHALLENGE</small>
+        <h1>🎄 Christmas Taboo</h1>
+        <p>Describe it. Don't say it.</p>
+        <div id="players" class="players"></div>
+        <div id="status"></div>
+        <div class="panel" id="panel"></div>
+        <div class="controls" id="controls"></div>
+        <footer>
+            <button class="alt" onclick="finish()">Finish game</button>
+            <button class="alt" onclick="reset()">Reset / Shuffle</button>
+            <button class="alt" onclick="full()">Full screen</button>
+        </footer>
+        <p style="font-size:14px;color:#e7c88b">Teacher: show the secret card only to the clue giver. Hide it before the guessers look.</p>
+    </main>
+    <script>
+        const deck = [['Pizza', 'Cheese,Food,Round', 'You can order it for delivery. It often has tomato sauce and toppings.', 'Warm-up'], ['Smartphone', 'Phone,Call,Internet', 'You carry it in your pocket and take pictures with it.', 'Warm-up'], ['Homework', 'School,Teacher,Study', 'Something you have to finish after class.', 'Warm-up'], ['Alarm Clock', 'Time,Wake,Morning', 'It makes a sound when you need to get out of bed.', 'Warm-up'], ['Reindeer', 'Santa,Rudolph,Animal', 'It has antlers and pulls a sleigh.', 'Christmas'], ['Christmas Tree', 'Green,Star,Decoration', 'People put lights and ornaments on it in December.', 'Christmas'], ['Present', 'Gift,Box,Birthday', 'You give it to someone on a special occasion.', 'Christmas'], ['Snowflake', 'Snow,White,Winter', 'A tiny piece of frozen water that falls from the sky.', 'Christmas'], ['Bethlehem', 'Jesus,Born,Town', 'The place where Mary gave birth to her son.', 'Bible'], ['Gabriel', 'Angel,Mary,Message', 'He was sent by God to announce the birth of the Savior.', 'Bible'], ['Elizabeth', 'Mary,Baby,Old', 'She was the mother of John the Baptist.', 'Bible'], ['Kingdom', 'King,Queen,Country', 'A place or people under the authority of a royal ruler.', 'Bible'], ['Prayer', 'God,Talk,Church', 'You can do this when you need help or want to give thanks.', 'Bible'], ['Promise', 'Keep,Word,Future', 'You tell someone that you will definitely do something.', 'Vocabulary'], ['Impossible', 'Possible,Can,Do', 'Something that has no chance of happening under normal circumstances.', 'Vocabulary'], ['Unexpected', 'Surprise,Expect,Suddenly', 'Something happens that you did not think would happen.', 'Vocabulary'], ['Faithful', 'Trust,Promise,Loyal', 'Someone who is reliable and does not abandon you.', 'Vocabulary'], ['Obedience', 'Obey,Listen,Rules', 'Following instructions from someone with authority.', 'Vocabulary'], ['Uncertainty', 'Know,Future,Sure', 'A situation in which the outcome is unclear.', 'Vocabulary'], ['Courage', 'Brave,Fear,Afraid', 'You need this when you face something difficult or dangerous.', 'Challenge'], ['Faith', 'God,Believe,Trust', 'Mary showed this when she accepted a plan she did not fully understand.', 'Challenge'], ['Forgiveness', 'Sorry,Mistake,Forgive', 'Choosing not to hold someone else’s wrongdoing against them.', 'Challenge'], ['Patience', 'Wait,Time,Patient', 'You need this when something takes longer than you want.', 'Challenge'], ['Gratitude', 'Thank,Happy,Grateful', 'The feeling of appreciating good things someone has given you.', 'Challenge']];
+        let cards = [...deck]
+          , names = ['Player 1', 'Player 2', 'Player 3']
+          , scores = [0, 0, 0]
+          , i = 0
+          , giver = 0
+          , phase = 'ready'
+          , left = 30
+          , timer = null
+          , shown = false
+          , hint = false
+          , result = '';
+        const $ = id => document.getElementById(id);
+        function stop() {
+            clearInterval(timer);
+            timer = null
+        }
+        function esc(s) {
+            return String(s).replace(/[&<>"']/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[c]))
+        }
+        function players() {
+            $('players').innerHTML = names.map( (n, j) => `<div class="player ${j === giver && phase !== 'end' ? 'active' : ''}"><input aria-label="Player ${j + 1} name" value="${esc(n)}" onchange="names[${j}]=this.value.trim()||'Player ${j + 1}';render()"><div class="score">${scores[j]}</div><small>${phase === 'end' ? 'FINAL SCORE' : j === giver ? 'CLUE GIVER' : 'GUESSER'}</small></div>`).join('')
+        }
+        function render() {
+            players();
+            let c = cards[i];
+            $('status').textContent = phase === 'end' ? 'Game over' : `CARD ${i + 1} / ${cards.length} · ${c[3]}`;
+            let p = $('panel')
+              , b = $('controls');
+            if (phase === 'end') {
+                let max = Math.max(...scores);
+                p.innerHTML = `<div class="word">🏆</div><h2>${esc(names.filter( (n, j) => scores[j] === max).join(' & '))}</h2><div class="word">${max} points</div>`;
+                b.innerHTML = '';
+                return
+            }
+            p.innerHTML = `<div class="timer" id="clock">${left}s</div>${shown || phase === 'done' ? `<small>SECRET WORD</small><div class="word">${c[0]}</div><small style="color:#a33140">FORBIDDEN WORDS</small><div class="forbidden">${c[1].split(',').join(' · ')}</div>${hint ? `<div id="hint">${c[2]}</div>` : ''}` : `<div class="word">🎁</div><h2>${phase === 'ready' ? 'Secret card' : 'Guess the word!'}</h2><p>${phase === 'ready' ? 'Only ' + esc(names[giver]) + ' may look.' : 'The clue giver describes the word in English.'}</p>`}${phase === 'done' ? `<h2>${esc(result)}</h2>` : ''}`;
+            if (phase === 'ready')
+                b.innerHTML = `<button onclick="shown=!shown;hint=false;render()">${shown ? 'Hide card' : 'Reveal secret card'}</button>${shown ? '<button class="alt" onclick="hint=!hint;render()">Example clue</button>' : ''}<button onclick="start()">Start 30 seconds</button>`;
+            if (phase === 'play')
+                b.innerHTML = names.map( (n, j) => j === giver ? '' : `<button onclick="award(${j})">${esc(n)} guessed!</button>`).join('') + `<button class="red" onclick="fail('Taboo! No points.')">Taboo!</button><button class="alt" onclick="fail('Passed. No points.')">Pass</button><button class="alt" onclick="shown=!shown;render()">${shown ? 'Hide card' : 'Show card privately'}</button>`;
+            if (phase === 'done')
+                b.innerHTML = '<button onclick="next()">Next card · Switch roles</button>'
+        }
+        function start() {
+            if (phase !== 'ready')
+                return;
+            phase = 'play';
+            shown = false;
+            hint = false;
+            left = 30;
+            render();
+            let deadline = Date.now() + 30000;
+            timer = setInterval( () => {
+                left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                if ($('clock'))
+                    $('clock').textContent = left + 's';
+                if (!left)
+                    fail("Time's up! No points.")
+            }
+            , 100)
+        }
+        function award(j) {
+            if (phase !== 'play' || j === giver)
+                return;
+            scores[j]++;
+            scores[giver]++;
+            fail(names[j] + ' and ' + names[giver] + ' earn 1 point!')
+        }
+        function fail(s) {
+            if (phase !== 'play')
+                return;
+            stop();
+            phase = 'done';
+            result = s;
+            shown = true;
+            render()
+        }
+        function next() {
+            if (phase !== 'done')
+                return;
+            if (i === cards.length - 1) {
+                finish();
+                return
+            }
+            i++;
+            giver = (giver + 1) % 3;
+            phase = 'ready';
+            left = 30;
+            shown = false;
+            hint = false;
+            render()
+        }
+        function finish() {
+            stop();
+            phase = 'end';
+            render()
+        }
+        function reset() {
+            if (!confirm('Reset scores and shuffle cards?'))
+                return;
+            stop();
+            cards = [...deck];
+            for (let j = cards.length - 1; j > 0; j--) {
+                let k = Math.floor(Math.random() * (j + 1));
+                [cards[j],cards[k]] = [cards[k], cards[j]]
+            }
+            scores = [0, 0, 0];
+            i = 0;
+            giver = 0;
+            phase = 'ready';
+            left = 30;
+            shown = false;
+            hint = false;
+            render()
+        }
+        function full() {
+            if (document.fullscreenElement)
+                document.exitFullscreen();
+            else
+                document.documentElement.requestFullscreen?.()
+        }
+        render();
+    </script>
+</html>
