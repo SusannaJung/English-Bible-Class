@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Christmas Bomb Game</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: #123d32;
+            color: #fff8e8;
+            font-family: Arial,sans-serif;
+            text-align: center
+        }
+
+        header {
+            padding: 16px
+        }
+
+        h1 {
+            font-size: clamp(28px,4vw,58px);
+            margin: 8px
+        }
+
+        button {
+            cursor: pointer;
+            font: inherit;
+            border: 0;
+            border-radius: 12px;
+            padding: 12px 20px;
+            font-weight: bold
+        }
+
+        button:disabled {
+            opacity: .25;
+            cursor: default
+        }
+
+        .scores {
+            display: flex;
+            justify-content: center;
+            gap: 24px
+        }
+
+        .score {
+            border: 2px solid #c6a45c;
+            border-radius: 16px;
+            padding: 10px 35px;
+            font-size: 24px
+        }
+
+        .active {
+            background: #fff0c5;
+            color: #123d32
+        }
+
+        .score strong {
+            display: block;
+            font-size: 42px
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(4,1fr);
+            gap: 14px;
+            max-width: 1000px;
+            margin: 20px auto;
+            padding: 0 20px
+        }
+
+        .gift {
+            height: clamp(65px,14vh,135px);
+            background: #a83242;
+            color: white;
+            font-size: 32px;
+            box-shadow: 0 5px #70242e
+        }
+
+        .gift:nth-child(3n) {
+            background: #d6a64e;
+            color: #173b30;
+            box-shadow: 0 5px #96702c
+        }
+
+        .gift:nth-child(3n+1) {
+            background: #28775c;
+            box-shadow: 0 5px #174a39
+        }
+
+        .gift span {
+            display: block;
+            font-size: 36px
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 15px
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: #102b24ee;
+            display: grid;
+            place-items: center;
+            padding: 24px
+        }
+
+        .panel {
+            width: min(950px,95vw);
+            background: #fff9e9;
+            color: #173b30;
+            border-radius: 24px;
+            padding: 40px;
+            border: 5px solid #d6a64e
+        }
+
+        .panel h2 {
+            font-size: clamp(28px,4vw,54px)
+        }
+
+        .panel p {
+            font-size: clamp(24px,3vw,40px)
+        }
+
+        .panel button {
+            margin: 8px;
+            background: #24664e;
+            color: white;
+            font-size: 22px
+        }
+
+        .panel .bad {
+            background: #a83242
+        }
+
+        [hidden] {
+            display: none!important
+        }
+    </style>
+    <header>
+        <div>THE GREATEST GIFT · ENGLISH BIBLE CLASS</div>
+        <h1>🎄 Christmas Bomb Game 🎄</h1>
+        <div class="scores">
+            <div id="s0" class="score active">
+                Team A<strong id="a">0</strong>
+            </div>
+            <div id="s1" class="score">
+                Team B<strong id="b">0</strong>
+            </div>
+        </div>
+    </header>
+    <div id="board" class="board"></div>
+    <div id="status">Team A, choose a gift!</div>
+    <div class="toolbar">
+        <button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()">Full screen</button>
+        <button onclick="if(confirm('Reset the game?'))location.reload()">Reset</button>
+        <button onclick="finish()">Finish game</button>
+    </div>
+    <div id="overlay" class="overlay" hidden>
+        <div class="panel">
+            <div id="label"></div>
+            <h2 id="question"></h2>
+            <p id="answer" hidden></p>
+            <p id="reward" hidden></p>
+            <div id="controls"></div>
+        </div>
+    </div>
+    <script>
+        const qs = [['What town did Mary live in?', 'Nazareth'], ['Name three emotions in English.', 'Any three: happy, sad, afraid, excited, tired…'], ['Correct: Mary were surprised.', 'Mary was surprised.'], ['What was the angel’s name?', 'Gabriel'], ['What is the opposite of possible?', 'Impossible'], ['Say a sentence using because.', 'Any correct sentence.'], ['Who was going to marry Mary?', 'Joseph'], ['Spell CHRISTMAS.', 'C-H-R-I-S-T-M-A-S'], ['What was Mary’s baby’s name?', 'Jesus'], ['Translate: 두려워하지 마세요.', 'Do not be afraid.'], ['They ___ happy yesterday.', 'were'], ['Who was Elizabeth?', 'Mary’s relative.'], ['Name five things you see at Christmas.', 'Any five suitable words.'], ['Make a sentence using afraid.', 'Any correct sentence.'], ['What did Mary choose to do?', 'She chose to trust and obey God.'], ['Will Jesus’ kingdom ever end?', 'No, it will not.']];
+        let prizes = [200, 300, 'bomb', 100, 'double', 300, 200, 'swap', 100, 'bomb', 400, 200, 500, 'steal', 300, 100];
+        for (let i = 15; i > 0; i--) {
+            let j = Math.floor(Math.random() * (i + 1));
+            [prizes[i],prizes[j]] = [prizes[j], prizes[i]]
+        }
+        let team = 0
+          , scores = [0, 0]
+          , used = new Set()
+          , current = -1;
+        const $ = id => document.getElementById(id);
+        function draw() {
+            $('a').textContent = scores[0];
+            $('b').textContent = scores[1];
+            for (let i = 0; i < 2; i++)
+                $('s' + i).classList.toggle('active', i === team);
+            $('status').textContent = `Team ${team ? 'B' : 'A'}, choose a gift! · ${used.size}/16 opened`;
+            $('board').innerHTML = qs.map( (q, i) => `<button class="gift" ${used.has(i) ? 'disabled' : ''} onclick="openGift(${i})"><span>${used.has(i) ? '✓' : '🎁'}</span>${i + 1}</button>`).join('')
+        }
+        function openGift(i) {
+            current = i;
+            $('overlay').hidden = false;
+            $('label').textContent = `TEAM ${team ? 'B' : 'A'} · GIFT ${i + 1}`;
+            $('question').textContent = qs[i][0];
+            $('answer').textContent = qs[i][1];
+            $('answer').hidden = true;
+            $('reward').hidden = true;
+            $('controls').innerHTML = '<button onclick="reveal()">Reveal Answer</button>'
+        }
+        function reveal() {
+            $('answer').hidden = false;
+            $('controls').innerHTML = '<button class="bad" onclick="next()">Incorrect</button><button onclick="correct()">Correct! Open Gift</button>'
+        }
+        function correct() {
+            let p = prizes[current], r;
+            if (typeof p === 'number') {
+                scores[team] += p;
+                r = `🎁 +${p} points!`
+            } else if (p === 'bomb') {
+                scores[team] = Math.max(0, scores[team] - 200);
+                r = '💣 BOOM! −200 points!'
+            } else if (p === 'double') {
+                scores[team] *= 2;
+                r = '✨ Double your score!'
+            } else if (p === 'swap') {
+                scores.reverse();
+                r = '🔄 Swap scores!'
+            } else {
+                let n = Math.min(200, scores[1 - team]);
+                scores[team] += n;
+                scores[1 - team] -= n;
+                r = `🎅 Steal ${n} points!`
+            }
+            $('reward').textContent = r;
+            $('reward').hidden = false;
+            $('controls').innerHTML = '<button onclick="next()">Back to Gifts</button>';
+            draw()
+        }
+        function next() {
+            used.add(current);
+            team = 1 - team;
+            $('overlay').hidden = true;
+            draw();
+            if (used.size === 16)
+                finish()
+        }
+        function finish() {
+            $('overlay').hidden = false;
+            $('label').textContent = 'FINAL SCORE';
+            $('question').textContent = scores[0] === scores[1] ? '🎉 It’s a tie!' : `🏆 Team ${scores[0] > scores[1] ? 'A' : 'B'} Wins!`;
+            $('answer').hidden = false;
+            $('answer').textContent = `Team A: ${scores[0]} · Team B: ${scores[1]}`;
+            $('reward').hidden = true;
+            $('controls').innerHTML = '<button onclick="location.reload()">Play Again</button><button onclick="document.getElementById(\'overlay\').hidden=true">Back</button>'
+        }
+        draw();
+    </script>
+</html>
